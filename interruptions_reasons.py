@@ -8,6 +8,7 @@ import pandas as pd
 SIGNAL_LOSS = "Signal loss"
 HUMAN_PREFERENCE = "Preferred a human"
 INTERRUPTION_COUNT = 20
+# Each of the 20 interruptions accounts for five percentage points.
 SIGNAL_LOSS_PERCENTAGES = range(0, 101, 100 // INTERRUPTION_COUNT)
 
 
@@ -31,6 +32,7 @@ def assign_interruption_reasons(
 
     # Fixed draws keep the ranking stable as the requested split changes.
     rng = np.random.default_rng(seed)
+    # Lower trust raises the chance of ranking among those who prefer a human.
     priority = 1 - candidates["trust_score"] + rng.uniform(0, 1, len(candidates))
     human_count = INTERRUPTION_COUNT * (100 - int(signal_loss_percent)) // 100
     human_ids = candidates.loc[
@@ -38,6 +40,7 @@ def assign_interruption_reasons(
         "participant_id",
     ]
 
+    # Leave uninterrupted calls blank. Unknown is reserved for unsuccessful callbacks.
     result = cohort.copy()
     result["actual_reason"] = pd.Series(pd.NA, index=result.index, dtype="string")
     result.loc[interrupted.astype(bool), "actual_reason"] = SIGNAL_LOSS

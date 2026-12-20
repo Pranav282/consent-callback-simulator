@@ -8,6 +8,7 @@ def make_cohort(seed: int = 42) -> pd.DataFrame:
     n_participants = 100
     n_interruptions = 20
 
+    # Sample demographics and trust independently so the model imposes no link between them.
     participants = pd.DataFrame({
         "participant_id": [f"P{i:03d}" for i in range(1, n_participants + 1)],
         "age": rng.integers(18, 81, size=n_participants),
@@ -43,6 +44,7 @@ def make_cohort(seed: int = 42) -> pd.DataFrame:
 if __name__ == "__main__":
     cohort = make_cohort()
 
+    # Check the assumptions used by the reason assignment and callback steps.
     assert len(cohort) == 100
     assert cohort["participant_id"].is_unique
     assert cohort["interrupted"].sum() == 20

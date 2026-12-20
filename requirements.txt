@@ -1,2 +1,5 @@
+# NumPy supplies seeded random draws for each simulation step.
 numpy
+# pandas stores participant records and summarizes callback outcomes.
 pandas
+streamlit
