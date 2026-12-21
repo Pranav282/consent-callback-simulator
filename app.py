@@ -35,6 +35,19 @@ def summarize(cohort: pd.DataFrame, cases: pd.DataFrame, group: str | None = Non
     return table
 
 
+def shade_unknown(percent: float) -> str:
+    """Use the same green, amber and red scale across all tables."""
+    if pd.isna(percent):
+        return ""
+    green, amber, red = (167, 243, 208), (254, 226, 143), (252, 129, 129)
+    if percent <= 50:
+        start, end, fraction = green, amber, percent / 50
+    else:
+        start, end, fraction = amber, red, (percent - 50) / 50
+    color = "".join(f"{round(a + (b - a) * fraction):02x}" for a, b in zip(start, end))
+    return f"background-color: #{color}; color: #172033"
+
+
 def recommend_next_step(
     confirmed_signal_loss: int, confirmed_human_preference: int, unknown: int
 ) -> tuple[str, str]:
@@ -69,14 +82,44 @@ def recommend_next_step(
     )
 
 
+def percentage_control(label: str, key: str, default: int, step: int = 1) -> int:
+    """Keep a percentage slider and its numeric entry in sync."""
+    slider_key = f"{key}_slider"
+    input_key = f"{key}_input"
+    st.session_state.setdefault(slider_key, default)
+    st.session_state.setdefault(input_key, default)
+
+    def sync(source: str, target: str) -> None:
+        value = st.session_state[source]
+        if value is None or value % step:
+            st.session_state[source] = st.session_state[target]
+            st.session_state[f"{key}_error"] = True
+        else:
+            st.session_state[target] = value
+
+    st.write(label)
+    slider, entry = st.columns([3, 2], vertical_alignment="center")
+    value = slider.slider(
+        label, 0, 100, step=step, format="%d%%", key=slider_key,
+        label_visibility="collapsed", on_change=sync, args=(slider_key, input_key),
+    )
+    entry.number_input(
+        f"{label} (%)", 0, 100, step=step, key=input_key,
+        label_visibility="collapsed", on_change=sync, args=(input_key, slider_key),
+    )
+    if st.session_state.pop(f"{key}_error", False):
+        st.warning(f"Enter a percentage from 0 to 100 in steps of {step}.")
+    return value
+
+
 def main() -> None:
     st.set_page_config(page_title="Consent Callback Simulator", layout="wide")
     st.title("Consent Callback Simulator")
 
     with st.sidebar:
-        signal_loss = st.slider("Interruptions due to signal loss", 0, 100, 50, step=5, format="%d%%")
-        signal_reach = st.slider("Callback reach for signal loss", 0, 100, 80, format="%d%%")
-        human_reach = st.slider("Callback reach for human preference", 0, 100, 20, format="%d%%")
+        signal_loss = percentage_control("Interruptions due to signal loss", "loss", 50, step=5)
+        signal_reach = percentage_control("Callback reach for signal loss", "signal", 80)
+        human_reach = percentage_control("Callback reach for human preference", "human", 20)
 
     cohort = assign_interruption_reasons(make_cohort(), signal_loss)
     # The cause split uses percentages, while callback reach uses probabilities from 0 to 1.
@@ -98,7 +141,7 @@ def main() -> None:
             if group is not None:
                 table = table.rename_axis(label).reset_index()
             st.dataframe(
-                table,
+                table.style.map(shade_unknown, subset=["Unknown %"]),
                 hide_index=True,
                 column_config={"Unknown %": st.column_config.NumberColumn(format="%.1f%%")},
             )
